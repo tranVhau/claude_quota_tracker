@@ -19,24 +19,31 @@ namespace ClaudeQuotaTracker;
 public partial class SettingsWindow : Window
 {
     private readonly AppSettings _settings;
+    private readonly Action? _onSaved;
 
     /// Shift names present when the window opened. A shift's scheduled task is
     /// keyed by its name, so Save needs this to tell which Task Scheduler
     /// entries belong to shifts the user has since removed.
     private readonly List<string> _initialShiftNames;
 
-    public SettingsWindow(AppSettings settings)
+    public SettingsWindow(AppSettings settings, Action? onSaved = null)
     {
         InitializeComponent();
         DarkTitleBar.Apply(this);
         _settings = settings;
+        _onSaved = onSaved;
         _initialShiftNames = settings.Shifts.Select(s => s.Name).ToList();
+        QuotaPalette.ApplyAppTheme(_settings.ActiveProvider);
 
         foreach (ComboBoxItem item in IntervalCombo.Items)
             if (item.Tag?.ToString() == _settings.RefreshIntervalSeconds.ToString())
                 IntervalCombo.SelectedItem = item;
+        if (IntervalCombo.SelectedItem is null && IntervalCombo.Items.Count > 1)
+            IntervalCombo.SelectedIndex = 1;
 
-        MetricCombo.SelectedIndex = (int)_settings.Metric;
+        MetricCombo.SelectedIndex = Enum.IsDefined(typeof(IconMetric), _settings.Metric)
+            ? (int)_settings.Metric
+            : (int)IconMetric.HigherOfTwo;
         AutoStartCheck.IsChecked = _settings.AutoStartEnabled;
 
         BuildShiftRows();
@@ -80,14 +87,19 @@ public partial class SettingsWindow : Window
 
             var resultText = new TextBlock
             {
-                Foreground = Themed("ThemeAccent"), FontSize = 11.5, Margin = new Thickness(0, 8, 0, 0)
+                FontSize = 11.5,
+                Margin = new Thickness(0, 8, 0, 0)
             };
+            resultText.SetResourceReference(TextBlock.ForegroundProperty, "ThemeAccent");
             RenderResult(resultText, shift.Start, shift.End);
             stack.Children.Add(resultText);
 
             void Recalculate()
             {
-                if (TimeSpan.TryParse(startBox.Text, out var s) && TimeSpan.TryParse(endBox.Text, out var e))
+                if (TimeSpan.TryParse(startBox.Text, out var s) &&
+                    TimeSpan.TryParse(endBox.Text, out var e) &&
+                    s >= TimeSpan.Zero && s < TimeSpan.FromHours(24) &&
+                    e >= TimeSpan.Zero && e < TimeSpan.FromHours(24))
                 {
                     shift.Start = s;
                     shift.End = e;
@@ -97,14 +109,37 @@ public partial class SettingsWindow : Window
             startBox.LostFocus += (_, _) => Recalculate();
             endBox.LostFocus += (_, _) => Recalculate();
 
-            var autoCheck = new CheckBox
+            bool claudeInstalled = LlmProviderInfo.IsInstalled(LlmProvider.Claude);
+            bool geminiInstalled = LlmProviderInfo.IsInstalled(LlmProvider.Gemini);
+
+            var autoRow = new StackPanel
             {
-                Content = "Auto-trigger",
-                IsChecked = shift.AutoTriggerEnabled, Margin = new Thickness(0, 10, 0, 0)
+                Orientation = Orientation.Horizontal,
+                Margin = new Thickness(0, 10, 0, 0)
             };
-            autoCheck.Checked += (_, _) => shift.AutoTriggerEnabled = true;
-            autoCheck.Unchecked += (_, _) => shift.AutoTriggerEnabled = false;
-            stack.Children.Add(autoCheck);
+
+            var autoClaudeCheck = new CheckBox
+            {
+                Content = claudeInstalled ? "Auto-trigger Claude" : "Auto-trigger Claude (not installed)",
+                IsChecked = shift.AutoTriggerEnabled,
+                IsEnabled = claudeInstalled
+            };
+            autoClaudeCheck.Checked += (_, _) => shift.AutoTriggerEnabled = true;
+            autoClaudeCheck.Unchecked += (_, _) => shift.AutoTriggerEnabled = false;
+
+            var autoGeminiCheck = new CheckBox
+            {
+                Content = geminiInstalled ? "Auto-trigger Gemini" : "Auto-trigger Gemini (not installed)",
+                IsChecked = shift.AutoTriggerGeminiEnabled,
+                IsEnabled = geminiInstalled,
+                Margin = new Thickness(14, 0, 0, 0)
+            };
+            autoGeminiCheck.Checked += (_, _) => shift.AutoTriggerGeminiEnabled = true;
+            autoGeminiCheck.Unchecked += (_, _) => shift.AutoTriggerGeminiEnabled = false;
+
+            autoRow.Children.Add(autoClaudeCheck);
+            autoRow.Children.Add(autoGeminiCheck);
+            stack.Children.Add(autoRow);
 
             box.Content = stack;
             ShiftsPanel.Children.Add(box);
@@ -195,8 +230,19 @@ public partial class SettingsWindow : Window
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
-        _settings.RefreshIntervalSeconds = int.Parse(((ComboBoxItem)IntervalCombo.SelectedItem).Tag!.ToString()!);
-        _settings.Metric = (IconMetric)MetricCombo.SelectedIndex;
+        if (IntervalCombo.SelectedItem is ComboBoxItem selectedInterval &&
+            int.TryParse(selectedInterval.Tag?.ToString(), out int intervalSeconds))
+        {
+            _settings.RefreshIntervalSeconds = intervalSeconds;
+        }
+        else
+        {
+            _settings.RefreshIntervalSeconds = 300;
+        }
+
+        _settings.Metric = MetricCombo.SelectedIndex >= 0
+            ? (IconMetric)MetricCombo.SelectedIndex
+            : IconMetric.HigherOfTwo;
         _settings.AutoStartEnabled = AutoStartCheck.IsChecked == true;
         _settings.Save();
 
@@ -208,11 +254,12 @@ public partial class SettingsWindow : Window
         // referring to it any more.
         foreach (string name in _initialShiftNames)
             if (!_settings.Shifts.Any(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)))
-                TriggerScheduler.RemoveTask(name);
+                TriggerScheduler.RemoveTasks(name);
 
         foreach (var shift in _settings.Shifts)
-            TriggerScheduler.RegisterTask(shift, "claude");
+            TriggerScheduler.RegisterTasks(shift);
 
+        _onSaved?.Invoke();
         Close();
     }
 }

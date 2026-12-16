@@ -28,5 +28,5 @@ public sealed class RateWindow
     public double UsedPercentage { get; set; }
 
     [JsonPropertyName("resetsAt")]
-    public DateTimeOffset ResetsAt { get; set; }
+    public DateTimeOffset? ResetsAt { get; set; }
 }

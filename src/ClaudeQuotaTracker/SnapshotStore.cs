@@ -22,14 +22,21 @@ public sealed class SnapshotStore : IDisposable
     public event EventHandler<SnapshotData?>? SnapshotChanged;
 
     public SnapshotStore()
-    {
-        var dir = Path.Combine(
+        : this(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "ClaudeQuotaTracker");
-        Directory.CreateDirectory(dir);
-        _path = Path.Combine(dir, "snapshot.json");
+            "ClaudeQuotaTracker",
+            "snapshot.json"))
+    {
+    }
 
-        _watcher = new FileSystemWatcher(dir, "snapshot.json")
+    internal SnapshotStore(string snapshotPath)
+    {
+        _path = snapshotPath;
+        string dir = Path.GetDirectoryName(_path)!;
+        string fileName = Path.GetFileName(_path);
+        Directory.CreateDirectory(dir);
+
+        _watcher = new FileSystemWatcher(dir, fileName)
         {
             NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.CreationTime,
             EnableRaisingEvents = true

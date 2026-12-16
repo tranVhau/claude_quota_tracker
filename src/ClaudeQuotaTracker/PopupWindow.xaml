@@ -7,17 +7,61 @@
         ShowInTaskbar="False"
         Topmost="True"
         SizeToContent="Height"
-        Width="240"
+        Width="252"
         FontFamily="Segoe UI"
         TextOptions.TextFormattingMode="Display"
         Deactivated="Window_Deactivated">
     <Border Background="{StaticResource ThemeSurface}" CornerRadius="8"
             BorderBrush="{StaticResource ThemeBorder}" BorderThickness="1" Padding="12">
         <StackPanel>
-            <TextBlock Text="Claude quota" FontSize="12.5" FontWeight="Medium" Margin="0,0,0,8"/>
+            <Border Background="{StaticResource ThemeBg}"
+                    BorderBrush="{StaticResource ThemeBorder}"
+                    BorderThickness="1" CornerRadius="6" Padding="2" Margin="0,0,0,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <RadioButton x:Name="ClaudeSwitch" Grid.Column="0"
+                                 GroupName="ProviderSwitch"
+                                 Style="{StaticResource SegmentedTabRadioButton}"
+                                 Checked="ProviderSwitch_Checked">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Fill="{StaticResource ThemeAccentClaude}"
+                                     VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock Text="Claude" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton x:Name="GeminiSwitch" Grid.Column="1"
+                                 GroupName="ProviderSwitch"
+                                 Style="{StaticResource SegmentedTabRadioButton}"
+                                 Checked="ProviderSwitch_Checked"
+                                 ToolTip="Gemini (Antigravity)">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Fill="{StaticResource ThemeAccentGemini}"
+                                     VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock Text="Gemini" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                        </StackPanel>
+                    </RadioButton>
+                </Grid>
+            </Border>
+
+            <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="ProviderTitle" Grid.Column="0" Text="Claude quota"
+                           FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center"/>
+                <Button x:Name="RefreshButton" Grid.Column="1" Content="↻"
+                        Style="{StaticResource IconActionButton}"
+                        Click="Refresh_Click" ToolTip="Refresh quota"/>
+            </Grid>
 
             <TextBlock x:Name="SessionLabel" FontSize="11.5" Margin="0,0,0,2"/>
-            <Border Height="6" Width="216" Background="{StaticResource ThemeTrack}" CornerRadius="3"
+            <Border Height="6" Width="228" Background="{StaticResource ThemeTrack}" CornerRadius="3"
                     Margin="0,0,0,2" HorizontalAlignment="Left">
                 <Border x:Name="SessionBar" Height="6" CornerRadius="3" HorizontalAlignment="Left" Width="0"/>
             </Border>
@@ -25,7 +69,7 @@
                        FontSize="11" Margin="0,0,0,10"/>
 
             <TextBlock x:Name="WeekLabel" FontSize="11.5" Margin="0,0,0,2"/>
-            <Border Height="6" Width="216" Background="{StaticResource ThemeTrack}" CornerRadius="3"
+            <Border Height="6" Width="228" Background="{StaticResource ThemeTrack}" CornerRadius="3"
                     Margin="0,0,0,2" HorizontalAlignment="Left">
                 <Border x:Name="WeekBar" Height="6" CornerRadius="3" HorizontalAlignment="Left" Width="0"/>
             </Border>
@@ -35,7 +79,7 @@
             <TextBlock x:Name="UpdatedLabel" Foreground="{StaticResource ThemeTextMuted}"
                        FontSize="10.5" Margin="0,0,0,8"/>
 
-            <Button Content="Open Claude Code" Click="OpenClaudeCode_Click" Height="28"/>
+            <Button x:Name="OpenCliButton" Content="Open Claude Code" Click="OpenCli_Click" Height="28"/>
         </StackPanel>
     </Border>
 </Window>

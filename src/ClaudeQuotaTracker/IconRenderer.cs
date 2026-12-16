@@ -35,7 +35,7 @@ public static class IconRenderer
     private const float RingGapRatio = 3.0f / 32f;
     private const float InnerWidthRatio = 4.0f / 32f;
 
-    public static Icon RenderDualRing(double sessionPercentage, double weekPercentage, bool isStale)
+    public static Icon RenderDualRing(double sessionPercentage, double weekPercentage, bool isStale, LlmProvider provider = LlmProvider.Claude)
     {
         float outerWidth = Size * OuterWidthRatio;
         float innerWidth = Size * InnerWidthRatio;
@@ -51,8 +51,8 @@ public static class IconRenderer
             // Unfilled portion of each ring. Alpha 130 keeps it clearly
             // legible against the taskbar without competing with the fill.
             var track = Color.FromArgb(130, 255, 255, 255);
-            var sessionColor = isStale ? QuotaPalette.GdiStale : QuotaPalette.GdiFor(sessionPercentage);
-            var weekColor = isStale ? QuotaPalette.GdiStale : QuotaPalette.GdiFor(weekPercentage);
+            var sessionColor = isStale ? QuotaPalette.GdiStale : QuotaPalette.GdiFor(sessionPercentage, provider);
+            var weekColor = isStale ? QuotaPalette.GdiStale : QuotaPalette.GdiFor(weekPercentage, provider);
 
             // Outer ring = session (5 hour window), flush with the bitmap edge.
             DrawRing(g, centre, centre - outerWidth / 2, outerWidth,

@@ -11,14 +11,20 @@
     <RootNamespace>ClaudeQuotaTracker</RootNamespace>
     <!-- Tray-only app: no console window, but keep debug output visible in Debug builds -->
     <StartupObject>ClaudeQuotaTracker.App</StartupObject>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Bridge script ships next to the .exe so SettingsWindow can reference an absolute path -->
-    <None Include="..\..\bridge\statusline-bridge.ps1">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    <InternalsVisibleTo Include="ClaudeQuotaTracker.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+    <!-- Embed bridge script into the executable so publish outputs a single .exe -->
+    <EmbeddedResource Include="..\..\bridge\statusline-bridge.ps1">
+      <LogicalName>ClaudeQuotaTracker.bridge.statusline-bridge.ps1</LogicalName>
       <Link>bridge\statusline-bridge.ps1</Link>
-    </None>
+    </EmbeddedResource>
   </ItemGroup>
 
 </Project>

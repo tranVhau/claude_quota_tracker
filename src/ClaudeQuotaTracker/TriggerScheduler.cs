@@ -40,33 +40,70 @@ public static class TriggerScheduler
         return (TimeSpan.FromHours(triggerHours), sessions);
     }
 
-    public static void RegisterTask(ShiftConfig shift, string claudeExePath)
+    public static void RegisterTasks(ShiftConfig shift)
     {
-        var (triggerTime, _) = Calculate(shift.Start, shift.End);
+        RegisterTask(shift, LlmProvider.Claude);
+        RegisterTask(shift, LlmProvider.Gemini);
+    }
 
-        if (triggerTime is null || !shift.AutoTriggerEnabled)
+    internal static bool ShouldRegister(ShiftConfig shift, LlmProvider provider, string? resolvedExePath)
+    {
+        if (string.IsNullOrWhiteSpace(resolvedExePath)) return false;
+
+        var (triggerTime, _) = Calculate(shift.Start, shift.End);
+        bool enabled = provider == LlmProvider.Claude
+            ? shift.AutoTriggerEnabled
+            : shift.AutoTriggerGeminiEnabled;
+
+        return triggerTime is not null && enabled;
+    }
+
+    internal static string BuildCreateArguments(string taskName, string exePath, TimeSpan triggerTime)
+    {
+        string time = triggerTime.ToString(@"hh\:mm");
+        bool isBatch = exePath.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) ||
+                       exePath.EndsWith(".bat", StringComparison.OrdinalIgnoreCase);
+
+        // Outer quotes wrap the entire /TR value for schtasks.exe so inner
+        // escaped quotes around exePath and "." are preserved cleanly.
+        string action = isBatch
+            ? $"\"cmd.exe /c \\\"\\\"{exePath}\\\" -p \\\".\\\"\\\"\""
+            : $"\"\\\"{exePath}\\\" -p \\\".\\\"\"";
+
+        return $"/Create /F /SC DAILY /TN \"{taskName}\" /TR {action} /ST {time}";
+    }
+
+    public static void RegisterTask(ShiftConfig shift, LlmProvider provider)
+    {
+        string? exePath = LlmProviderInfo.TryResolveCliPath(provider);
+        if (!ShouldRegister(shift, provider, exePath))
         {
-            RemoveTask(shift.Name);
+            RemoveTask(shift.Name, provider);
             return;
         }
 
-        string taskName = TaskNameFor(shift.Name);
-        string time = triggerTime.Value.ToString(@"hh\:mm");
-        // A trivial single-character prompt is enough to force one real API
-        // response, which is what actually opens the new 5-hour window —
-        // see the plan doc's explanation of why this differs from the
-        // (rejected) idea of polling quota with an empty request in a loop.
-        string action = $"\"{claudeExePath}\" -p \".\"";
+        var (triggerTime, _) = Calculate(shift.Start, shift.End);
+        string taskName = TaskNameFor(shift.Name, provider);
 
         // /F overwrites an existing task with the same name, so calling this
         // again after the user edits a shift's time just updates it in place.
-        RunSchtasks($"/Create /F /SC DAILY /TN \"{taskName}\" /TR {action} /ST {time}");
+        RunSchtasks(BuildCreateArguments(taskName, exePath!, triggerTime!.Value));
     }
 
-    public static void RemoveTask(string shiftName) =>
-        RunSchtasks($"/Delete /F /TN \"{TaskNameFor(shiftName)}\"");
+    public static void RemoveTasks(string shiftName)
+    {
+        RemoveTask(shiftName, LlmProvider.Claude);
+        RemoveTask(shiftName, LlmProvider.Gemini);
+    }
 
-    private static string TaskNameFor(string shiftName) => $"ClaudeQuotaTracker_{shiftName}";
+    public static void RemoveTask(string shiftName, LlmProvider provider = LlmProvider.Claude) =>
+        RunSchtasks($"/Delete /F /TN \"{TaskNameFor(shiftName, provider)}\"");
+
+    internal static string TaskNameFor(string shiftName, LlmProvider provider) => provider switch
+    {
+        LlmProvider.Gemini => $"ClaudeQuotaTracker_Gemini_{shiftName}",
+        _ => $"ClaudeQuotaTracker_{shiftName}"
+    };
 
     private static void RunSchtasks(string arguments)
     {
@@ -76,15 +113,11 @@ public static class TriggerScheduler
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
+                RedirectStandardOutput = false,
+                RedirectStandardError = false
             };
             using var proc = Process.Start(psi);
             proc?.WaitForExit();
-
-            // TODO: surface a non-zero ExitCode / StandardError to the
-            // Settings UI (e.g. via ConnStatusText in SettingsWindow)
-            // instead of silently swallowing scheduling failures.
         }
         catch (Exception)
         {

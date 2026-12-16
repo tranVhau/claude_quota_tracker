@@ -26,6 +26,10 @@
     <!-- Deliberately the same terracotta as QuotaPalette's "normal" step, so
          chrome and the usage rings read as one palette. -->
     <SolidColorBrush x:Key="ThemeAccent"        Color="#FFD97757"/>
+    <SolidColorBrush x:Key="ThemeAccentHover"   Color="#FFE28A6C"/>
+    <SolidColorBrush x:Key="ThemeAccentPressed" Color="#FFC2643F"/>
+    <SolidColorBrush x:Key="ThemeAccentClaude"  Color="#FFD97757"/>
+    <SolidColorBrush x:Key="ThemeAccentGemini"  Color="#FF4E8FF7"/>
     <SolidColorBrush x:Key="ThemeTrack"         Color="#26FFFFFF"/>
 
     <!-- ===================== TextBlock ===================== -->
@@ -63,7 +67,7 @@
                             <Setter TargetName="Bd" Property="Background" Value="{StaticResource ThemeControlActive}"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource ThemeAccent}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ThemeAccent}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
@@ -87,16 +91,16 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="{StaticResource ThemeAccent}" CornerRadius="5">
+                    <Border x:Name="Bd" Background="{DynamicResource ThemeAccent}" CornerRadius="5">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                           Margin="{TemplateBinding Padding}"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#FFE28A6C"/>
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ThemeAccentHover}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#FFC2643F"/>
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ThemeAccentPressed}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
@@ -135,6 +139,66 @@
         </Setter>
     </Style>
 
+    <!-- Subtle icon button for inline popup actions (e.g. manual refresh). -->
+    <Style x:Key="IconActionButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource ThemeTextSecondary}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Width" Value="22"/>
+        <Setter Property="Height" Value="22"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="Transparent" CornerRadius="4">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource ThemeControlHover}"/>
+                            <Setter Property="Foreground" Value="{StaticResource ThemeText}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource ThemeControlActive}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Segmented switcher segment used inside the popup's LLM toggle pill. -->
+    <Style x:Key="SegmentedTabRadioButton" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{StaticResource ThemeTextSecondary}"/>
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Bd" Background="Transparent" CornerRadius="4"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource ThemeControlHover}"/>
+                            <Setter Property="Foreground" Value="{StaticResource ThemeText}"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource ThemeControlActive}"/>
+                            <Setter Property="Foreground" Value="{StaticResource ThemeText}"/>
+                            <Setter Property="FontWeight" Value="Medium"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ===================== TextBox ===================== -->
     <Style TargetType="TextBox">
         <Setter Property="Background" Value="{StaticResource ThemeControl}"/>
@@ -147,7 +211,7 @@
         <Setter Property="MinHeight" Value="28"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Setter Property="CaretBrush" Value="{StaticResource ThemeText}"/>
-        <Setter Property="SelectionBrush" Value="{StaticResource ThemeAccent}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource ThemeAccent}"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
         <Setter Property="Template">
             <Setter.Value>
@@ -168,7 +232,7 @@
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource ThemeBorderHover}"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource ThemeAccent}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ThemeAccent}"/>
                         </Trigger>
                         <!-- Read-only boxes (the snapshot path) should read as inert, not editable. -->
                         <Trigger Property="IsReadOnly" Value="True">
@@ -207,8 +271,8 @@
                     </StackPanel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Box" Property="Background" Value="{StaticResource ThemeAccent}"/>
-                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource ThemeAccent}"/>
+                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource ThemeAccent}"/>
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource ThemeAccent}"/>
                             <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -280,7 +344,7 @@
                                             <Setter TargetName="Arrow" Property="Stroke" Value="{StaticResource ThemeText}"/>
                                         </Trigger>
                                         <Trigger Property="IsChecked" Value="True">
-                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource ThemeAccent}"/>
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ThemeAccent}"/>
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -359,7 +423,7 @@
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter Property="Foreground" Value="{StaticResource ThemeText}"/>
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource ThemeAccent}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ThemeAccent}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
