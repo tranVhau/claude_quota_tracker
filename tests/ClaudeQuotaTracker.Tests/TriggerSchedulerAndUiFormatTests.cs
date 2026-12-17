@@ -39,20 +39,58 @@ public sealed class TriggerSchedulerAndUiFormatTests
         Assert.Equal("ClaudeQuotaTracker_Morning", TriggerScheduler.TaskNameFor("Morning", LlmProvider.Claude));
         Assert.Equal("ClaudeQuotaTracker_Gemini_Morning", TriggerScheduler.TaskNameFor("Morning", LlmProvider.Gemini));
 
-        string exeArgs = TriggerScheduler.BuildCreateArguments(
+        string geminiArgs = TriggerScheduler.BuildCreateArguments(
             "ClaudeQuotaTracker_Gemini_Morning",
-            @"C:\Program Files\agy\agy.exe",
+            @"C:\Program Files\ClaudeQuotaTracker\ClaudeQuotaTracker.exe",
+            LlmProvider.Gemini,
             new TimeSpan(7, 20, 0));
-        Assert.Contains("/TN \"ClaudeQuotaTracker_Gemini_Morning\"", exeArgs);
-        Assert.Contains("/ST 07:20", exeArgs);
-        Assert.Contains("\"\\\"C:\\Program Files\\agy\\agy.exe\\\" -p \\\".\\\"\"", exeArgs);
+        Assert.Contains("/TN \"ClaudeQuotaTracker_Gemini_Morning\"", geminiArgs);
+        Assert.Contains("/ST 07:20", geminiArgs);
+        Assert.Contains("\"\\\"C:\\Program Files\\ClaudeQuotaTracker\\ClaudeQuotaTracker.exe\\\" --trigger gemini\"", geminiArgs);
 
-        string cmdArgs = TriggerScheduler.BuildCreateArguments(
+        string claudeArgs = TriggerScheduler.BuildCreateArguments(
             "ClaudeQuotaTracker_Morning",
-            @"C:\Users\u\AppData\Roaming\npm\claude.cmd",
+            @"C:\Tools\ClaudeQuotaTracker.exe",
+            LlmProvider.Claude,
             new TimeSpan(7, 20, 0));
-        Assert.Contains("cmd.exe /c", cmdArgs);
-        Assert.Contains("claude.cmd", cmdArgs);
+        Assert.Contains("\"\\\"C:\\Tools\\ClaudeQuotaTracker.exe\\\" --trigger claude\"", claudeArgs);
+    }
+
+    [Theory]
+    [InlineData(new[] { "--trigger", "claude" }, true, LlmProvider.Claude)]
+    [InlineData(new[] { "--TRIGGER", "GEMINI" }, true, LlmProvider.Gemini)]
+    [InlineData(new[] { "--trigger", "agy" }, true, LlmProvider.Gemini)]
+    [InlineData(new[] { "--trigger" }, false, LlmProvider.Claude)]
+    [InlineData(new[] { "--trigger", "unknown" }, false, LlmProvider.Claude)]
+    [InlineData(new[] { "claude" }, false, LlmProvider.Claude)]
+    public void TriggerScheduler_TryParseTriggerArgs_HandlesValidAndInvalidArgs(
+        string[] args,
+        bool expectedParsed,
+        LlmProvider expectedProvider)
+    {
+        bool parsed = TriggerScheduler.TryParseTriggerArgs(args, out LlmProvider provider);
+        Assert.Equal(expectedParsed, parsed);
+        if (expectedParsed)
+            Assert.Equal(expectedProvider, provider);
+    }
+
+    [Fact]
+    public void TriggerScheduler_BuildCliTriggerStartInfo_ConfiguresHiddenNoWindowForExeAndCmd()
+    {
+        var exePsi = TriggerScheduler.BuildCliTriggerStartInfo(@"C:\Users\u\AppData\Local\agy\bin\agy.exe");
+        Assert.False(exePsi.UseShellExecute);
+        Assert.True(exePsi.CreateNoWindow);
+        Assert.Equal(System.Diagnostics.ProcessWindowStyle.Hidden, exePsi.WindowStyle);
+        Assert.True(exePsi.RedirectStandardInput);
+        Assert.Equal(@"C:\Users\u\AppData\Local\agy\bin\agy.exe", exePsi.FileName);
+        Assert.Equal("-p \".\"", exePsi.Arguments);
+
+        var cmdPsi = TriggerScheduler.BuildCliTriggerStartInfo(@"C:\Users\u\AppData\Roaming\npm\claude.cmd");
+        Assert.False(cmdPsi.UseShellExecute);
+        Assert.True(cmdPsi.CreateNoWindow);
+        Assert.Equal(System.Diagnostics.ProcessWindowStyle.Hidden, cmdPsi.WindowStyle);
+        Assert.Equal("cmd.exe", cmdPsi.FileName);
+        Assert.Contains("claude.cmd", cmdPsi.Arguments);
     }
 
     [Theory]

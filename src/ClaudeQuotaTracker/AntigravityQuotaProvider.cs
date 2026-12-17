@@ -238,6 +238,7 @@ public sealed class AntigravityQuotaProvider : IDisposable
 
         psi.UseShellExecute = false;
         psi.CreateNoWindow = true;
+        psi.WindowStyle = ProcessWindowStyle.Hidden;
         psi.RedirectStandardOutput = true;
         psi.RedirectStandardError = true;
         psi.StandardOutputEncoding = Encoding.UTF8;

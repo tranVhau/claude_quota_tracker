@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 
 namespace ClaudeQuotaTracker;
 
@@ -13,6 +14,7 @@ public static class TriggerScheduler
 {
     private const double WindowHours = 5.0;
     private const double SafetyBufferHours = 10.0 / 60.0; // 10 minutes
+    private static readonly TimeSpan DefaultTriggerTimeout = TimeSpan.FromSeconds(90);
 
     /// <summary>
     /// Returns the recommended trigger time (local clock time) and the
@@ -58,36 +60,143 @@ public static class TriggerScheduler
         return triggerTime is not null && enabled;
     }
 
-    internal static string BuildCreateArguments(string taskName, string exePath, TimeSpan triggerTime)
+    internal static string TriggerArgFor(LlmProvider provider) => provider switch
+    {
+        LlmProvider.Gemini => "gemini",
+        _ => "claude"
+    };
+
+    internal static bool TryParseTriggerArgs(string[] args, out LlmProvider provider)
+    {
+        provider = LlmProvider.Claude;
+        if (args is null || args.Length < 2) return false;
+        if (!string.Equals(args[0], "--trigger", StringComparison.OrdinalIgnoreCase)) return false;
+
+        if (string.Equals(args[1], "claude", StringComparison.OrdinalIgnoreCase))
+        {
+            provider = LlmProvider.Claude;
+            return true;
+        }
+
+        if (string.Equals(args[1], "gemini", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(args[1], "agy", StringComparison.OrdinalIgnoreCase))
+        {
+            provider = LlmProvider.Gemini;
+            return true;
+        }
+
+        return false;
+    }
+
+    internal static ProcessStartInfo BuildCliTriggerStartInfo(string cliExePath)
+    {
+        bool isBatch = cliExePath.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) ||
+                       cliExePath.EndsWith(".bat", StringComparison.OrdinalIgnoreCase);
+
+        var psi = isBatch
+            ? new ProcessStartInfo("cmd.exe", $"/c \"\"{cliExePath}\" -p \".\"\"")
+            : new ProcessStartInfo(cliExePath, "-p \".\"");
+
+        psi.UseShellExecute = false;
+        psi.CreateNoWindow = true;
+        psi.WindowStyle = ProcessWindowStyle.Hidden;
+        psi.RedirectStandardInput = true;
+        psi.RedirectStandardOutput = true;
+        psi.RedirectStandardError = true;
+        return psi;
+    }
+
+    public static int RunHiddenTrigger(LlmProvider provider, TimeSpan? timeout = null) =>
+        Task.Run(() => RunHiddenTriggerAsync(provider, timeout ?? DefaultTriggerTimeout))
+            .GetAwaiter()
+            .GetResult();
+
+    private static async Task<int> RunHiddenTriggerAsync(LlmProvider provider, TimeSpan timeout)
+    {
+        string? cliPath = LlmProviderInfo.TryResolveCliPath(provider);
+        if (string.IsNullOrWhiteSpace(cliPath)) return 0;
+
+        try
+        {
+            var psi = BuildCliTriggerStartInfo(cliPath);
+            using var process = Process.Start(psi);
+            if (process is null) return 1;
+
+            // Close stdin immediately so non-interactive CLI invocations cannot wait on input.
+            try { process.StandardInput.Close(); } catch { }
+
+            Task<string> stdoutTask = process.StandardOutput.ReadToEndAsync();
+            Task<string> stderrTask = process.StandardError.ReadToEndAsync();
+
+            using var cts = new CancellationTokenSource(timeout);
+            try
+            {
+                await process.WaitForExitAsync(cts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                try
+                {
+                    if (!process.HasExited)
+                        process.Kill(entireProcessTree: true);
+                }
+                catch { }
+                return 1;
+            }
+
+            await Task.WhenAll(stdoutTask, stderrTask).ConfigureAwait(false);
+            return process.ExitCode;
+        }
+        catch (Exception)
+        {
+            return 1;
+        }
+    }
+
+    internal static string BuildCreateArguments(
+        string taskName,
+        string runnerExePath,
+        LlmProvider provider,
+        TimeSpan triggerTime)
     {
         string time = triggerTime.ToString(@"hh\:mm");
-        bool isBatch = exePath.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) ||
-                       exePath.EndsWith(".bat", StringComparison.OrdinalIgnoreCase);
-
-        // Outer quotes wrap the entire /TR value for schtasks.exe so inner
-        // escaped quotes around exePath and "." are preserved cleanly.
-        string action = isBatch
-            ? $"\"cmd.exe /c \\\"\\\"{exePath}\\\" -p \\\".\\\"\\\"\""
-            : $"\"\\\"{exePath}\\\" -p \\\".\\\"\"";
-
+        // Route scheduled tasks through this GUI WinExe so Windows never
+        // flashes a console window when firing the underlying CLI.
+        string action = $"\"\\\"{runnerExePath}\\\" --trigger {TriggerArgFor(provider)}\"";
         return $"/Create /F /SC DAILY /TN \"{taskName}\" /TR {action} /ST {time}";
+    }
+
+    private static string? ResolveRunnerExePath()
+    {
+        string? selfExe = Environment.ProcessPath;
+        if (!string.IsNullOrWhiteSpace(selfExe) &&
+            !string.Equals(Path.GetFileName(selfExe), "dotnet.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            return selfExe;
+        }
+
+        string appHost = Path.Combine(AppContext.BaseDirectory, "ClaudeQuotaTracker.exe");
+        return File.Exists(appHost) ? appHost : null;
     }
 
     public static void RegisterTask(ShiftConfig shift, LlmProvider provider)
     {
-        string? exePath = LlmProviderInfo.TryResolveCliPath(provider);
-        if (!ShouldRegister(shift, provider, exePath))
+        string? cliPath = LlmProviderInfo.TryResolveCliPath(provider);
+        if (!ShouldRegister(shift, provider, cliPath))
         {
             RemoveTask(shift.Name, provider);
             return;
         }
+
+        string? runnerExePath = ResolveRunnerExePath();
+        if (string.IsNullOrWhiteSpace(runnerExePath)) return;
 
         var (triggerTime, _) = Calculate(shift.Start, shift.End);
         string taskName = TaskNameFor(shift.Name, provider);
 
         // /F overwrites an existing task with the same name, so calling this
         // again after the user edits a shift's time just updates it in place.
-        RunSchtasks(BuildCreateArguments(taskName, exePath!, triggerTime!.Value));
+        RunSchtasks(BuildCreateArguments(taskName, runnerExePath, provider, triggerTime!.Value));
     }
 
     public static void RemoveTasks(string shiftName)
@@ -113,6 +222,7 @@ public static class TriggerScheduler
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
                 RedirectStandardOutput = false,
                 RedirectStandardError = false
             };

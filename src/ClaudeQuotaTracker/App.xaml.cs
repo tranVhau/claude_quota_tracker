@@ -11,6 +11,13 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
+        if (TriggerScheduler.TryParseTriggerArgs(e.Args, out LlmProvider triggerProvider))
+        {
+            int exitCode = TriggerScheduler.RunHiddenTrigger(triggerProvider);
+            Shutdown(exitCode);
+            return;
+        }
+
         var settings = AppSettings.Load();
         QuotaPalette.ApplyAppTheme(settings.ActiveProvider);
 
