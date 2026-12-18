@@ -288,4 +288,24 @@ public sealed class AntigravityQuotaProviderTests : IDisposable
 
         await first;
     }
+
+    [Fact]
+    public void BuildUsageStartInfo_DisablesAutoUpdaterAndHidesWindow()
+    {
+        var exePsi = AntigravityQuotaProvider.BuildUsageStartInfo(@"C:\Users\u\AppData\Local\agy\bin\agy.exe");
+        Assert.False(exePsi.UseShellExecute);
+        Assert.True(exePsi.CreateNoWindow);
+        Assert.Equal(System.Diagnostics.ProcessWindowStyle.Hidden, exePsi.WindowStyle);
+        Assert.Equal(@"C:\Users\u\AppData\Local\agy\bin\agy.exe", exePsi.FileName);
+        Assert.Equal("usage --json", exePsi.Arguments);
+        Assert.Equal("true", exePsi.Environment["AGY_CLI_DISABLE_AUTO_UPDATE"]);
+
+        var cmdPsi = AntigravityQuotaProvider.BuildUsageStartInfo(@"C:\Tools\agy.cmd");
+        Assert.False(cmdPsi.UseShellExecute);
+        Assert.True(cmdPsi.CreateNoWindow);
+        Assert.Equal(System.Diagnostics.ProcessWindowStyle.Hidden, cmdPsi.WindowStyle);
+        Assert.Equal("cmd.exe", cmdPsi.FileName);
+        Assert.Contains("agy.cmd", cmdPsi.Arguments);
+        Assert.Equal("true", cmdPsi.Environment["AGY_CLI_DISABLE_AUTO_UPDATE"]);
+    }
 }

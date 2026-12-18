@@ -103,6 +103,8 @@ public static class TriggerScheduler
         psi.RedirectStandardInput = true;
         psi.RedirectStandardOutput = true;
         psi.RedirectStandardError = true;
+        psi.Environment["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true";
+        psi.Environment["DISABLE_AUTOUPDATER"] = "1";
         return psi;
     }
 

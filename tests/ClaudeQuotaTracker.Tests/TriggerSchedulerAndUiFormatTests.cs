@@ -84,6 +84,8 @@ public sealed class TriggerSchedulerAndUiFormatTests
         Assert.True(exePsi.RedirectStandardInput);
         Assert.Equal(@"C:\Users\u\AppData\Local\agy\bin\agy.exe", exePsi.FileName);
         Assert.Equal("-p \".\"", exePsi.Arguments);
+        Assert.Equal("true", exePsi.Environment["AGY_CLI_DISABLE_AUTO_UPDATE"]);
+        Assert.Equal("1", exePsi.Environment["DISABLE_AUTOUPDATER"]);
 
         var cmdPsi = TriggerScheduler.BuildCliTriggerStartInfo(@"C:\Users\u\AppData\Roaming\npm\claude.cmd");
         Assert.False(cmdPsi.UseShellExecute);
@@ -91,6 +93,8 @@ public sealed class TriggerSchedulerAndUiFormatTests
         Assert.Equal(System.Diagnostics.ProcessWindowStyle.Hidden, cmdPsi.WindowStyle);
         Assert.Equal("cmd.exe", cmdPsi.FileName);
         Assert.Contains("claude.cmd", cmdPsi.Arguments);
+        Assert.Equal("true", cmdPsi.Environment["AGY_CLI_DISABLE_AUTO_UPDATE"]);
+        Assert.Equal("1", cmdPsi.Environment["DISABLE_AUTOUPDATER"]);
     }
 
     [Theory]

@@ -227,7 +227,7 @@ public sealed class AntigravityQuotaProvider : IDisposable
         }
     }
 
-    private static async Task<CliCommandResult> RunProcessAsync(string exePath, CancellationToken ct)
+    internal static ProcessStartInfo BuildUsageStartInfo(string exePath)
     {
         bool isBatch = exePath.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) ||
                        exePath.EndsWith(".bat", StringComparison.OrdinalIgnoreCase);
@@ -243,6 +243,13 @@ public sealed class AntigravityQuotaProvider : IDisposable
         psi.RedirectStandardError = true;
         psi.StandardOutputEncoding = Encoding.UTF8;
         psi.StandardErrorEncoding = Encoding.UTF8;
+        psi.Environment["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true";
+        return psi;
+    }
+
+    private static async Task<CliCommandResult> RunProcessAsync(string exePath, CancellationToken ct)
+    {
+        var psi = BuildUsageStartInfo(exePath);
 
         Process? process;
         try
